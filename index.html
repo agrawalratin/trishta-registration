@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trishta Customer Registration</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;padding:22px 14px;display:flex;align-items:center;justify-content:center;background:#f7f5ef;color:#20251f;font-family:Arial,sans-serif}
+.card{width:100%;max-width:430px;background:#fff;border:1px solid #e7e4dc;border-radius:18px;padding:26px 22px;box-shadow:0 8px 28px rgba(0,0,0,.06)}
+.brand{text-align:center;color:#28543c;font-size:30px;font-weight:800;letter-spacing:3px}
+.subtitle{text-align:center;color:#777;font-size:12px;letter-spacing:1.5px;margin:5px 0 24px}
+h1{font-size:22px;margin:0 0 10px}
+.intro{font-size:13px;line-height:1.45;color:#666;margin:0 0 18px}
+label.field{display:block;font-size:14px;font-weight:600;margin:16px 0 7px}
+input[type=text],input[type=tel]{width:100%;padding:14px 13px;border:1px solid #d8d8d2;border-radius:10px;font-size:16px;background:#fff}
+input:focus{outline:2px solid #8aab91;border-color:#557b60}
+button{width:100%;border:0;border-radius:10px;padding:15px;background:#28543c;color:white;font-size:16px;font-weight:700;cursor:pointer}
+button.secondary{background:#fff;color:#28543c;border:1.5px solid #28543c;margin:4px 0 8px}
+button:disabled{opacity:.6;cursor:wait}
+.hint{color:#666;font-size:12px;line-height:1.45;margin-top:8px}
+.consent{display:flex;gap:9px;align-items:flex-start;margin:18px 0;color:#555;font-size:12px;line-height:1.45}
+.consent input{margin-top:2px}
+#status{min-height:22px;margin-top:14px;text-align:center;font-size:13px;line-height:1.4}
+.small{color:#888;text-align:center;font-size:11px;margin-top:18px}
+</style>
+</head>
+<body>
+<main class="card">
+  <div class="brand">TRISHTA</div>
+  <div class="subtitle">A LITTLE GOODNESS IN EVERY SIP</div>
+  <h1>Register your details</h1>
+  <p class="intro">Share your contact details with Trishta in a few seconds.</p>
+
+  <button type="button" class="secondary" id="pickBtn">Share my contact</button>
+  <div class="hint" id="pickerHint">Tap above, then choose your own contact and share your name and phone number.</div>
+
+  <form id="customerForm" action="https://script.google.com/macros/s/AKfycbwv0yBjqURYwj3QaP0OkhHQaVn7gkk7lk-SCv-Bm1hBib2uxFwmiwJgfooxqVsii4rB/exec" method="post" target="submitFrame" autocomplete="on">
+    <label class="field" for="name">Full name</label>
+    <input id="name" name="name" type="text" autocomplete="name" placeholder="Your full name" maxlength="100" required>
+
+    <label class="field" for="mobile">Mobile number</label>
+    <input id="mobile" name="mobile" type="tel" inputmode="tel" autocomplete="tel" placeholder="10-digit mobile number" pattern="[6-9][0-9]{9}" maxlength="10" required>
+
+    <label class="consent">
+      <input id="consent" name="consent" type="checkbox" value="yes" required>
+      <span>I agree that Trishta may store these details and contact me about my purchase and relevant product updates.</span>
+    </label>
+
+    <button id="submitBtn" type="submit">Confirm &amp; Submit</button>
+    <div id="status" role="status" aria-live="polite"></div>
+  </form>
+  <iframe name="submitFrame" id="submitFrame" title="Submission" style="display:none"></iframe>
+  <div class="small">Your details are shared only after you choose to submit.</div>
+</main>
+<script>
+const pickBtn=document.getElementById('pickBtn');
+const pickerHint=document.getElementById('pickerHint');
+const nameInput=document.getElementById('name');
+const mobileInput=document.getElementById('mobile');
+const form=document.getElementById('customerForm');
+const submitBtn=document.getElementById('submitBtn');
+const statusBox=document.getElementById('status');
+let submitting=false;
+
+pickBtn.addEventListener('click',async()=>{
+  if(!('contacts' in navigator) || !navigator.contacts || typeof navigator.contacts.select!=='function'){
+    pickerHint.textContent='Contact sharing is not supported in this browser. Please enter your details below.';
+    return;
+  }
+  pickBtn.disabled=true;
+  pickerHint.textContent='Choose your contact and make sure Phone numbers is selected.';
+  try{
+    const contacts=await navigator.contacts.select(['name','tel'],{multiple:false});
+    if(contacts && contacts.length){
+      const c=contacts[0];
+      if(c.name && c.name.length) nameInput.value=c.name[0];
+      if(c.tel && c.tel.length){
+        const raw=String(c.tel[0]);
+        const digits=raw.replace(/\D/g,'');
+        mobileInput.value=digits.length>10?digits.slice(-10):digits;
+      }
+      if(!nameInput.value || !mobileInput.value){
+        pickerHint.textContent='The selected contact did not include both name and phone number. Please complete the missing field.';
+      }else{
+        pickerHint.textContent='Contact details added. Please review and submit.';
+      }
+    }
+  }catch(err){
+    pickerHint.textContent='Contact picker was cancelled or unavailable. You can enter the details manually.';
+  }finally{
+    pickBtn.disabled=false;
+  }
+});
+
+form.addEventListener('submit',e=>{
+  const mobile=mobileInput.value.replace(/\D/g,'').slice(-10);
+  mobileInput.value=mobile;
+  if(!/^[6-9]\d{9}$/.test(mobile)){
+    e.preventDefault();statusBox.textContent='Please enter a valid 10-digit Indian mobile number.';statusBox.style.color='#b3261e';return;
+  }
+  if(!document.getElementById('consent').checked){
+    e.preventDefault();statusBox.textContent='Please confirm the consent checkbox.';statusBox.style.color='#b3261e';return;
+  }
+  if(submitting){e.preventDefault();return;}
+  submitting=true;submitBtn.disabled=true;submitBtn.textContent='Submitting...';
+  statusBox.textContent='Submitting your details...';statusBox.style.color='#555';
+});
+
+window.addEventListener('message',e=>{
+  if(!e.data || e.data.type!=='trishta-submit') return;
+  submitting=false;submitBtn.disabled=false;submitBtn.textContent='Confirm & Submit';
+  if(e.data.ok){
+    statusBox.textContent='Thank you! Your details have been saved.';
+    statusBox.style.color='#28543c';form.reset();
+    pickerHint.textContent='You can share your contact again if needed.';
+  }else{
+    statusBox.textContent=e.data.message || 'Could not save. Please try again.';
+    statusBox.style.color='#b3261e';
+  }
+});
+</script>
+</body>
+</html>
